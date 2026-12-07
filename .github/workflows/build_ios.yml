@@ -14,10 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-ios:
-    name: Build Unsigned iOS IPA
+  test-ios:
+    name: iOS Simulator KMP Tests
     runs-on: macos-latest
-
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,6 +33,23 @@ jobs:
 
       - name: Run shared KMP iOS Simulator unit tests
         run: ./gradlew :shared:iosSimulatorArm64Test --console=plain
+
+  build-ios:
+    name: Build Unsigned iOS IPA
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build TadamiShared iOS arm64 framework
         run: ./gradlew :shared:linkReleaseFrameworkIosArm64 --console=plain
