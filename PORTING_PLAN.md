@@ -114,25 +114,14 @@ All **6 distinct Easter egg systems** found in the repository must be ported int
 
 ---
 
-## 6. iOS `source-api` Extension Runtime Strategy (Decision Required)
+## 6. iOS `source-api` Extension Runtime Strategy (Locked In: Option 1 — Hybrid)
 
 Android `.apk` extensions contain Dalvik/ART `.dex` bytecode loaded via `DexClassLoader` and `PackageManager`. iOS forbids dynamic native/DEX execution and has no ART runtime.
 
-### Part A — Native Novel (Ranobe) & JS Extensions (No Ambiguity — Built In)
-Tadami's novel extension system (`app/.../extension/novel/runtime/*`) already runs LNReader-style JavaScript plugins via `QuickJS` + `WebView` cookie/fetch bridges.
-- **iOS Implementation:** Replace `QuickJS` with Apple's built-in **`JavaScriptCore` (`JSContext`)** + **`WKWebView` (`NovelWebViewFetchBridge`)** + `WKHTTPCookieStore`. All existing LNReader repos, plugin installers, overrides (`novel-plugin-overrides.json`), and JS sources will run natively on iOS with 1:1 parity.
-
-### Part B — Aniyomi/Tachiyomi Manga & Anime Extensions (Choose Preferred Approach)
-To give real, working Manga & Anime extension support on iOS (never empty stubs), we propose three concrete architectures for `source-api`:
-
-1. **Option 1 (Recommended Hybrid — Best UX & 100% Ecosystem Coverage): Native JS/WASM Source Runtime + Built-In Suwayomi / Remote Extension Bridge**
-   - **On-device native:** Run JS/WASM manga & anime sources directly on iOS via `JavaScriptCore` / `WasmKit` (compatible with Aidoku `.aix` / Paperback / Mangayomi JS-Dart-like or Tadami-JS source repos) with zero external server required.
-   - **Full Aniyomi/Tachiyomi `.apk` repo compatibility:** Built-in first-class **Suwayomi / Tadami-Bridge** client (Tadami already has a `suwayomi` tracker module!) that connects to a self-hosted or local-network JVM bridge running real Aniyomi/Tachiyomi `.apk` extensions transparently inside the exact same Browse/Library/Updates UI.
-2. **Option 2: Pure On-Device JS/WASM Extension Runtime + Automated Kotlin→JS/WASM Source Transpiler**
-   - Build a CI pipeline/converter (modeled on `tools/lnreader-plugin-converter`) that compiles open-source Tachiyomi/Aniyomi Kotlin extension repos into JS/WASM bundles hosted on a compatible `index.min.json` repo, executed locally on iOS via `JavaScriptCore` / `WKWebView`.
-   - *Trade-off:* Fully offline/standalone on iOS, but requires source-code compilation of upstream extension repos (cannot directly load arbitrary closed-source `.apk` binaries).
-3. **Option 3: Local/Self-Hosted Extension Bridge Only (Suwayomi / Aniyomi-Server)**
-   - Fastest to ship for 100% existing `.apk` compatibility, but requires a companion server (Mac/PC/VPS) for online manga/anime browsing (while local sources & LNReader JS novels still work offline).
+- **Part A — Native Novel (Ranobe) & JS Extensions:** Replace `QuickJS` with Apple's built-in **`JavaScriptCore` (`JSContext`)** + **`WKWebView` (`NovelWebViewFetchBridge`)** + `WKHTTPCookieStore`. All LNReader repos, plugin installers, overrides (`novel-plugin-overrides.json`), and JS sources run natively on iOS with 1:1 parity.
+- **Part B — Manga & Anime Extensions (Option 1 — Hybrid):**
+  1. **On-device native:** Run standalone JS/WASM manga & anime sources directly on iOS via `JavaScriptCore` / `WasmKit` with zero external server required.
+  2. **Full Aniyomi/Tachiyomi `.apk` repo compatibility:** Built-in first-class **Suwayomi / Tadami-Bridge** client connecting transparently inside the exact same Browse/Library/Updates UI.
 
 ---
 
@@ -149,9 +138,9 @@ To give real, working Manga & Anime extension support on iOS (never empty stubs)
 
 | Phase | Scope | Verification Gate |
 | :--- | :--- | :--- |
-| **Phase 1** | KMP Gradle build-logic setup, `iosApp/` Xcode project (`SwiftUI` + `ComposeUIViewController`), GitHub Actions macOS workflow building & uploading unsigned `.ipa` on every push. | `./gradlew assembleDebug` passes + macOS CI produces unsigned `Tadami-unsigned.ipa`. |
+| **Phase 1** (`[x]` Done) | KMP Gradle + Compose Multiplatform `1.13.0` (`:shared` module with Aurora shell), `iosApp/` XcodeGen SwiftUI host (`TadamiShared.framework`), and `.github/workflows/build_ios.yml` macOS unsigned `.ipa` CI workflow. | `CI` (Android `spotlessCheck` + `assembleDebug`) and `Build iOS (Unsigned IPA)` workflows pass on `ios-port`. |
 | **Phase 2** | Shared `:core-metadata`, `:core:common`, `:domain`, `:data` (4 SQLDelight DBs on `NativeSqliteDriver`), Protobuf backup/restore, Google Drive sync, all 16 trackers, KMP `Injekt` facade. | KMP unit tests pass on JVM & iOS Simulator (`iosSimulatorArm64Test`), backup round-trip test passes. |
-| **Phase 3** | `:source-local` iOS (`NSFileManager`, EPUB/CBZ/CBR/MP4/MKV) + `:source-api` iOS extension runtime (LNReader `JavaScriptCore`/`WKWebView` + confirmed Manga/Anime extension strategy). | Live smoke tests for local sources, LNReader JS plugins, and Manga/Anime extension runtime. |
+| **Phase 3** | `:source-local` iOS (`NSFileManager`, EPUB/CBZ/CBR/MP4/MKV) + `:source-api` iOS extension runtime (LNReader `JavaScriptCore`/`WKWebView` + Option 1 Hybrid Manga/Anime runtime). | Live smoke tests for local sources, LNReader JS plugins, and Manga/Anime extension runtime. |
 | **Phase 4** | CMP migration of `:i18n`, `:i18n-aniyomi`, `:presentation-core`, Aurora UI screens/toggles, SkSL shader ports, Achievements (all 116), all 6 Easter eggs, `WidgetKit` widgets. | Unit/UI parity tests for all 116 achievements, all 6 Easter egg state machines, and Aurora visual snapshots. |
 | **Phase 5** | Native iOS Media Engines: Manga Reader (LTR/RTL/Webtoon/zoom/crop), Anime Player (`MPVKit`/`libmpv` + ASS/SSA + Anime4K + gestures + `AVPlayer` fallback), Novel Reader (`WKWebView`/native reflow + `AVSpeechSynthesizer` TTS). | End-to-end playback, reading, TTS lock-screen controls, and progress/achievement trigger verification on iOS. |
 | **Phase 6** | Full parity audit against `PORTING_PLAN.md`, performance/memory profiling, visual & regression fixes, final unsigned `.ipa` + Android `.apk` verification. | Zero regressions; every item in Sections 1–7 checked off. |
