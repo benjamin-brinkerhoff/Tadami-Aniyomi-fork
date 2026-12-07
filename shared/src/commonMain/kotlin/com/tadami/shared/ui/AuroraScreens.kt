@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -30,7 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tadami.shared.achievement.AchievementCatalog
@@ -56,13 +60,17 @@ fun AuroraGlassCard(
     content: @Composable () -> Unit,
 ) {
     val palette = LocalAuroraShellPalette.current
-    val borderColor = if (rimHighlight) palette.glass else palette.surface
+    val rimBrush = if (rimHighlight && palette.isDark) {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f)))
+    } else {
+        Brush.verticalGradient(listOf(palette.glass, palette.glass))
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(palette.surface.copy(alpha = if (palette.isDark) 0.86f else 0.96f))
-            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+            .background(Color(0xFF141B26).copy(alpha = if (palette.isDark) 0.78f else 0.96f))
+            .border(1.dp, rimBrush, RoundedCornerShape(20.dp))
             .padding(18.dp),
     ) {
         content()
@@ -80,11 +88,11 @@ fun AuroraPill(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
             .background(
-                if (selected) palette.accent.copy(alpha = 0.22f) else palette.surface.copy(alpha = 0.65f),
+                if (selected) palette.accent else Color(0xFF161E2B).copy(alpha = 0.85f),
             )
             .border(
                 width = 1.dp,
-                color = if (selected) palette.accent else palette.glass,
+                color = if (selected) palette.accent else Color.White.copy(alpha = 0.10f),
                 shape = RoundedCornerShape(14.dp),
             )
             .clickable(onClick = onClick)
@@ -92,7 +100,7 @@ fun AuroraPill(
     ) {
         Text(
             text = label,
-            color = if (selected) palette.accent else palette.textSecondary,
+            color = if (selected) Color.White else palette.textSecondary,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
         )
@@ -103,154 +111,129 @@ fun AuroraPill(
 fun AuroraHomeScreen(
     config: AuroraUiConfig,
     localBooks: List<LocalCatalogItem>,
-    achievements: AchievementTracker,
-    onAchievementUnlocked: (AchievementDef) -> Unit,
-    onOpenLibrary: () -> Unit,
-    onOpenAchievements: () -> Unit,
+    onOpenBrowse: () -> Unit,
+    onOpenTitleCard: (String, String) -> Unit,
+    onOpenProfile: () -> Unit,
 ) {
     val palette = LocalAuroraShellPalette.current
-    var activeSection by remember { mutableStateOf("Novels") }
-    val sections = buildList {
-        if (config.showNovelSection) add("Novels")
-        if (config.showMangaSection) add("Manga")
-        if (config.showAnimeSection) add("Anime")
-        if (isEmpty()) add("Novels")
-    }
-    if (activeSection !in sections) {
-        activeSection = sections.first()
-    }
+    val sections = listOf("Anime", "Manga", "Novel")
+    var selectedIdx by remember { mutableStateOf(2) } // Default to Novel for book-first workflow
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Column {
-                Text(
-                    text = "Welcome back",
-                    color = palette.textSecondary,
-                    fontSize = 14.sp,
-                )
-                Text(
-                    text = "Tadami Aurora",
-                    color = palette.textPrimary,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-
-        item {
             Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                sections.forEach { section ->
-                    AuroraPill(
-                        label = section,
-                        selected = section == activeSection,
-                        onClick = { activeSection = section },
+                Column {
+                    Text(
+                        text = "Get in the robot, Shinji…",
+                        color = palette.textSecondary,
+                        fontSize = 12.sp,
+                    )
+                    Text(
+                        text = "Reader",
+                        color = palette.textPrimary,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
+                AuroraTopIconButton(
+                    icon = AuroraIconKind.ACHIEVEMENTS,
+                    highlighted = true,
+                    onClick = onOpenProfile,
+                )
             }
         }
 
         item {
-            val heroTitle = localBooks.firstOrNull()?.title ?: "Start your first book"
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                palette.accent.copy(alpha = 0.30f),
-                                palette.purple.copy(alpha = 0.28f),
-                            ),
-                        ),
-                    )
-                    .border(1.dp, palette.glass, RoundedCornerShape(22.dp))
-                    .padding(20.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "CONTINUE ${activeSection.uppercase()}",
-                        color = palette.cyan,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                    )
-                    Text(
-                        text = heroTitle,
-                        color = palette.textPrimary,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = if (localBooks.isEmpty()) {
-                            "Drop .epub / .fb2 / .txt books into Files → Tadami → local → novel, or open Library."
-                        } else {
-                            "${localBooks.size} local titles ready offline on iOS"
-                        },
-                        color = palette.textSecondary,
-                        fontSize = 13.sp,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AuroraPill(
-                            label = "Mark Chapter Read",
-                            selected = true,
-                            onClick = {
-                                val id = when (activeSection) {
-                                    "Manga" -> "first_chapter"
-                                    "Anime" -> "first_episode"
-                                    else -> "first_novel_chapter"
-                                }
-                                achievements.increment(id)?.let(onAchievementUnlocked)
-                            },
-                        )
-                        AuroraPill(
-                            label = "Open Library",
-                            selected = false,
-                            onClick = onOpenLibrary,
-                        )
-                    }
-                }
-            }
+            AuroraSegmentedSwitcher(
+                items = sections,
+                selectedIndex = selectedIdx,
+                onSelect = { selectedIdx = it },
+            )
         }
 
         item {
             AuroraGlassCard(rimHighlight = config.darkRimLightEnabled) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(palette.accent.copy(alpha = 0.16f))
+                            .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = "Profile & Achievements",
-                            color = palette.textPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = "${achievements.totalXp()} XP",
-                            color = palette.gold,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        val icon = when (selectedIdx) {
+                            0 -> AuroraIconKind.PLAYER
+                            1 -> AuroraIconKind.MANGA
+                            else -> AuroraIconKind.NOVEL
+                        }
+                        AuroraIcon(icon, palette.accent, 26.dp)
                     }
                     Text(
-                        text = "${achievements.unlockedCount()} / ${AchievementCatalog.all.size} unlocked • " +
-                            "${TrackerRegistry.all.size} trackers configured",
+                        text = if (selectedIdx == 0) "Start watching" else "Start reading",
+                        color = palette.textPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Add sources and find something interesting",
                         color = palette.textSecondary,
                         fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
                     )
-                    AuroraPill(
-                        label = "View All 116 Achievements",
-                        selected = false,
-                        onClick = onOpenAchievements,
-                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.accent)
+                            .clickable(onClick = onOpenBrowse),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Connect repository",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                            .clickable {
+                                val first = localBooks.firstOrNull()
+                                onOpenTitleCard(
+                                    first?.title ?: "The Primeval Era",
+                                    "Local novel source",
+                                )
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (localBooks.isEmpty()) "Open Sample Title" else "Continue: ${localBooks.first().title}",
+                            color = palette.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
             }
         }
@@ -267,89 +250,105 @@ fun AuroraLibraryScreen(
     localBooks: List<LocalCatalogItem>,
     onRefresh: () -> Unit,
     onBookAdded: () -> Unit,
+    onOpenTitleCard: (LocalCatalogItem) -> Unit,
 ) {
     val palette = LocalAuroraShellPalette.current
-    var selectedKind by remember { mutableStateOf(LocalMediaKind.NOVEL) }
+    val sections = listOf("Anime", "Manga", "Novel")
+    var selectedIdx by remember { mutableStateOf(2) }
+    var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+
+    val activeKind = when (selectedIdx) {
+        0 -> LocalMediaKind.ANIME
+        1 -> LocalMediaKind.MANGA
+        else -> LocalMediaKind.NOVEL
+    }
     val filtered = localBooks.filter {
-        it.kind == selectedKind &&
+        it.kind == activeKind &&
             (searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true))
     }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Text(
-                text = "Library",
-                color = palette.textPrimary,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LocalMediaKind.entries.forEach { kind ->
-                    AuroraPill(
-                        label = kind.folderName.replaceFirstChar { it.uppercase() },
-                        selected = selectedKind == kind,
-                        onClick = { selectedKind = kind },
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Titles",
+                    color = palette.textPrimary,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AuroraTopIconButton(AuroraIconKind.SEARCH, { showSearch = !showSearch }, showSearch)
+                    AuroraTopIconButton(AuroraIconKind.FILTER, onRefresh)
+                    AuroraTopIconButton(AuroraIconKind.MORE, {
+                        catalog.ensureAllDirectories()
+                        val path = "${catalog.rootFor(LocalMediaKind.NOVEL)}/The Primeval Era.txt"
+                        fileSystem.writeText(
+                            path,
+                            "Chapter 1: The Primeval Era\nSuccess is a shallow foundation built on luck and circumstance.\nTap any paragraph to save a quote or tap Play TTS for native iOS speech.",
+                        )
+                        onRefresh()
+                        onBookAdded()
+                    })
                 }
             }
         }
 
         item {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Search library…") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+            AuroraSegmentedSwitcher(
+                items = sections,
+                selectedIndex = selectedIdx,
+                onSelect = { selectedIdx = it },
             )
         }
 
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AuroraPill(
-                    label = "Scan Local Files",
-                    selected = true,
-                    onClick = onRefresh,
-                )
-                AuroraPill(
-                    label = "Add Sample Book",
-                    selected = false,
-                    onClick = {
-                        catalog.ensureAllDirectories()
-                        val path = "${catalog.rootFor(LocalMediaKind.NOVEL)}/Aurora Chronicles.txt"
-                        fileSystem.writeText(
-                            path,
-                            "Chapter 1: Beneath the Aurora\nWelcome to Tadami on iOS.",
-                        )
-                        onRefresh()
-                        onBookAdded()
-                    },
+        if (showSearch) {
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search titles…") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
 
         if (filtered.isEmpty()) {
             item {
-                AuroraGlassCard(rimHighlight = config.darkRimLightEnabled) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 110.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     Text(
-                        text = "No ${selectedKind.folderName} files yet in Documents/Tadami/local/${selectedKind.folderName}. " +
-                            "Tap 'Add Sample Book' or copy EPUB/FB2/CBZ/MKV files via the iOS Files app.",
+                        text = "Σ(ಠ_ಠ)",
+                        color = palette.textSecondary.copy(alpha = 0.85f),
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.Light,
+                    )
+                    Text(
+                        text = "Category is empty",
                         color = palette.textSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        fontSize = 14.sp,
                     )
                 }
             }
         } else {
             items(filtered) { item ->
-                AuroraGlassCard(rimHighlight = config.darkRimLightEnabled) {
+                AuroraGlassCard(
+                    rimHighlight = config.darkRimLightEnabled,
+                    modifier = Modifier.clickable { onOpenTitleCard(item) },
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -363,19 +362,12 @@ fun AuroraLibraryScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = (item.extension?.uppercase() ?: "FOLDER") + " • Local iOS Storage",
+                                text = "Local ${item.kind.folderName} source",
                                 color = palette.textSecondary,
                                 fontSize = 12.sp,
                             )
                         }
-                        if (config.finishedStampEnabled) {
-                            Text(
-                                text = "LOCAL",
-                                color = palette.cyan,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+                        AuroraIcon(AuroraIconKind.PLAY, palette.accent, 18.dp)
                     }
                 }
             }
@@ -388,42 +380,97 @@ fun AuroraLibraryScreen(
 @Composable
 fun AuroraUpdatesScreen(config: AuroraUiConfig) {
     val palette = LocalAuroraShellPalette.current
-    var lastChecked by remember { mutableStateOf("Ready to sync") }
+    val sections = listOf("Anime", "Manga", "Novel")
+    var selectedIdx by remember { mutableStateOf(2) }
+    var statusText by remember {
+        mutableStateOf("Your library is up to date.\nTap refresh to check for new chapters.")
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Text(
-                text = "Updates",
-                color = palette.textPrimary,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Updates",
+                    color = palette.textPrimary,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AuroraTopIconButton(AuroraIconKind.REFRESH, {
+                        statusText = "Checked local & LNReader sources — up to date."
+                    })
+                    AuroraTopIconButton(AuroraIconKind.DOWNLOAD, {}, highlighted = true)
+                    AuroraTopIconButton(AuroraIconKind.MORE, {})
+                }
+            }
+        }
+
+        item {
+            AuroraSegmentedSwitcher(
+                items = sections,
+                selectedIndex = selectedIdx,
+                onSelect = { selectedIdx = it },
             )
         }
+
         item {
-            AuroraGlassCard(rimHighlight = config.darkRimLightEnabled) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 72.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent.copy(alpha = 0.16f))
+                        .border(1.dp, palette.accent.copy(alpha = 0.35f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AuroraIcon(AuroraIconKind.UPDATES, palette.accent, 28.dp)
+                }
+                Text(
+                    text = if (selectedIdx == 0) "No New Episodes" else "No New Chapters",
+                    color = palette.textPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = statusText,
+                    color = palette.textSecondary,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF162233))
+                        .border(1.dp, palette.accent.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                        .clickable {
+                            statusText = "Library refresh complete."
+                        }
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                ) {
                     Text(
-                        text = "Library Feed",
-                        color = palette.textPrimary,
-                        fontSize = 16.sp,
+                        text = "Update Library",
+                        color = palette.accent,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = lastChecked,
-                        color = palette.textSecondary,
-                        fontSize = 13.sp,
-                    )
-                    AuroraPill(
-                        label = "Check Updates Now",
-                        selected = true,
-                        onClick = { lastChecked = "Checked local & LNReader sources — all up to date." },
                     )
                 }
             }
         }
+
         item { Spacer(modifier = Modifier.height(92.dp)) }
     }
 }
@@ -435,117 +482,163 @@ fun AuroraBrowseScreen(
     onAchievementUnlocked: (AchievementDef) -> Unit,
 ) {
     val palette = LocalAuroraShellPalette.current
+    val sections = listOf("Anime", "Manga", "Novel")
+    var selectedIdx by remember { mutableStateOf(2) }
+    var subTabIdx by remember { mutableStateOf(0) }
+    var showSearch by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var jsTestOutput by remember { mutableStateOf("Tap below to test Apple JavaScriptCore LNReader execution.") }
+    var jsOutput by remember { mutableStateOf<String?>(null) }
     var showSecretHall by remember { mutableStateOf(false) }
+
+    val subTabs = when (selectedIdx) {
+        0 -> listOf("Anime Sources", "Feed", "Extensions")
+        1 -> listOf("Manga Sources", "Feed", "Migrate")
+        else -> listOf("Novel Sources", "Feed", "Extensions")
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(
-                text = "Browse & Extensions",
-                color = palette.textPrimary,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-
-        item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { next ->
-                    query = next
-                    if (SecretHallMatcher.isSecretHallQuery(next)) {
-                        showSecretHall = true
-                        achievements.unlock("secret_hall_unlocked")?.let(onAchievementUnlocked)
-                    }
-                },
-                placeholder = { Text("Search sources or enter secret query…") },
-                singleLine = true,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        if (showSecretHall) {
-            item {
-                AuroraGlassCard(rimHighlight = true) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "✦ Secret Hall of Fame Unlocked",
-                            color = palette.gold,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "You discovered the hidden Browse search gate! Achievement unlocked.",
-                            color = palette.textSecondary,
-                            fontSize = 13.sp,
-                        )
-                    }
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Browse",
+                    color = palette.textPrimary,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AuroraTopIconButton(AuroraIconKind.SEARCH, { showSearch = !showSearch }, showSearch)
+                    AuroraTopIconButton(AuroraIconKind.FILTER, {})
+                    AuroraTopIconButton(AuroraIconKind.SETTINGS, {})
                 }
             }
         }
 
         item {
+            AuroraSegmentedSwitcher(
+                items = sections,
+                selectedIndex = selectedIdx,
+                onSelect = { selectedIdx = it },
+            )
+        }
+
+        item {
+            AuroraSegmentedSwitcher(
+                items = subTabs,
+                selectedIndex = subTabIdx,
+                onSelect = { subTabIdx = it },
+            )
+        }
+
+        if (showSearch) {
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { next ->
+                        query = next
+                        if (SecretHallMatcher.isSecretHallQuery(next)) {
+                            showSecretHall = true
+                            achievements.unlock("secret_hall_unlocked")?.let(onAchievementUnlocked)
+                        }
+                    },
+                    placeholder = { Text("Global search…") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+
+        if (showSecretHall) {
+            item {
+                AuroraGlassCard {
+                    Text(
+                        text = "✦ Secret Hall of Fame Unlocked",
+                        color = palette.gold,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = "Other",
+                color = palette.textSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+            )
+        }
+
+        item {
+            val sourceName = when (selectedIdx) {
+                0 -> "Local anime source"
+                1 -> "Local manga source"
+                else -> "Local novel source"
+            }
             AuroraGlassCard(rimHighlight = config.darkRimLightEnabled) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(palette.accent.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AuroraIcon(AuroraIconKind.BOOK, palette.accent, 20.dp)
+                        }
+                        Column {
+                            Text(
+                                text = sourceName,
+                                color = palette.textPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "Other • Files app",
+                                color = palette.textSecondary,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
                     Text(
-                        text = "LNReader JS Runtime (JavaScriptCore)",
+                        text = "Latest",
                         color = palette.accent,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = jsTestOutput,
-                        color = palette.textSecondary,
                         fontSize = 13.sp,
-                    )
-                    AuroraPill(
-                        label = "Run Live JavaScriptCore Plugin Test",
-                        selected = true,
-                        onClick = {
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable {
                             val runtime = LnReaderPluginRuntime()
-                            val result = runCatching {
+                            jsOutput = runCatching {
                                 runtime.loadPlugin(
-                                    """
-                                    module.exports = {
-                                        popularNovels: function() {
-                                            return [
-                                                { name: "Shadow Slave", path: "/ss" },
-                                                { name: "Lord of the Mysteries", path: "/lotm" }
-                                            ];
-                                        }
-                                    };
-                                    """.trimIndent(),
+                                    "module.exports = { popularNovels: function() { return [{ name: 'Shadow Slave', path: '/ss' }]; } };",
                                 )
-                                val items = runtime.popularNovels(1)
-                                "JavaScriptCore OK: ${items.joinToString { it.name }}"
+                                "LNReader JS OK: ${runtime.popularNovels(1).joinToString { it.name }}"
                             }.getOrElse { "Error: ${it.message}" }
                             runtime.close()
-                            jsTestOutput = result
-                            achievements.increment("search_user")?.let(onAchievementUnlocked)
                         },
                     )
                 }
             }
         }
 
-        item {
-            AuroraGlassCard(rimHighlight = config.darkRimLightEnabled) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Hybrid Manga & Anime Bridge (Option 1)",
-                        color = palette.textPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "Supports standalone on-device JS sources + Suwayomi server bridge for full Android .apk extension repos.",
-                        color = palette.textSecondary,
-                        fontSize = 13.sp,
-                    )
+        jsOutput?.let { msg ->
+            item {
+                AuroraGlassCard {
+                    Text(msg, color = palette.cyan, fontSize = 13.sp)
                 }
             }
         }
@@ -561,6 +654,9 @@ fun AuroraMoreScreen(
     achievements: AchievementTracker,
     latticeState: LatticeProtocolState,
     onAchievementUnlocked: (AchievementDef) -> Unit,
+    onOpenNovelReader: () -> Unit,
+    onOpenMangaReader: () -> Unit,
+    onOpenAnimePlayer: () -> Unit,
 ) {
     val palette = LocalAuroraShellPalette.current
     var subView by remember { mutableStateOf("Menu") }
@@ -571,7 +667,7 @@ fun AuroraMoreScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
             Row(
@@ -586,44 +682,63 @@ fun AuroraMoreScreen(
                     fontWeight = FontWeight.Bold,
                 )
                 if (subView != "Menu") {
-                    AuroraPill(label = "Back", selected = false, onClick = { subView = "Menu" })
-                }
-            }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf("Menu", "Achievements", "Aurora UI", "Easter Eggs").forEach { tab ->
-                    AuroraPill(
-                        label = tab,
-                        selected = subView == tab,
-                        onClick = { subView = tab },
-                    )
+                    AuroraPill("← Back", false) { subView = "Menu" }
                 }
             }
         }
 
         when (subView) {
+            "Menu" -> {
+                val menuRows = listOf(
+                    Triple("History", AuroraIconKind.HISTORY) { subView = "Statistics" },
+                    Triple("Settings", AuroraIconKind.SETTINGS) { subView = "Settings" },
+                    Triple("Player Settings", AuroraIconKind.PLAYER, onOpenAnimePlayer),
+                    Triple("Manga reader", AuroraIconKind.MANGA, onOpenMangaReader),
+                    Triple("Novel Reader", AuroraIconKind.NOVEL, onOpenNovelReader),
+                    Triple("Statistics", AuroraIconKind.STATS) { subView = "Statistics" },
+                    Triple("Achievements", AuroraIconKind.ACHIEVEMENTS) { subView = "Achievements" },
+                    Triple("Treasury", AuroraIconKind.TREASURY) { subView = "Treasury" },
+                    Triple("Data & Storage", AuroraIconKind.STORAGE) { subView = "Settings" },
+                    Triple("About", AuroraIconKind.INFO) { subView = "About" },
+                )
+                items(menuRows) { (label, icon, action) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xFF131B26).copy(alpha = if (palette.isDark) 0.80f else 0.96f))
+                            .border(
+                                1.dp,
+                                Color.White.copy(alpha = if (palette.isDark) 0.10f else 0.08f),
+                                RoundedCornerShape(18.dp),
+                            )
+                            .clickable(onClick = action)
+                            .padding(horizontal = 16.dp, vertical = 15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        AuroraIcon(icon, palette.accent, 20.dp)
+                        Text(
+                            text = label,
+                            color = palette.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+
             "Achievements" -> {
                 item {
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AuroraPill(
-                            label = "All (${AchievementCatalog.all.size})",
-                            selected = selectedCategory == null,
-                            onClick = { selectedCategory = null },
-                        )
+                        AuroraPill("All (${AchievementCatalog.all.size})", selectedCategory == null) {
+                            selectedCategory = null
+                        }
                         AchievementCategory.entries.forEach { cat ->
-                            AuroraPill(
-                                label = cat.label,
-                                selected = selectedCategory == cat,
-                                onClick = { selectedCategory = cat },
-                            )
+                            AuroraPill(cat.label, selectedCategory == cat) { selectedCategory = cat }
                         }
                     }
                 }
@@ -661,29 +776,20 @@ fun AuroraMoreScreen(
                 }
             }
 
-            "Aurora UI" -> {
+            "Settings", "Treasury" -> {
                 item {
                     AuroraGlassCard {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = "Theme Preset",
-                                color = palette.textPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Text("Aurora Theme", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 AuroraAppTheme.entries.forEach { theme ->
-                                    AuroraPill(
-                                        label = theme.name.replace('_', ' '),
-                                        selected = config.theme == theme,
-                                        onClick = {
-                                            onConfigChange(config.copy(theme = theme))
-                                            achievements.increment("theme_changer")?.let(onAchievementUnlocked)
-                                        },
-                                    )
+                                    AuroraPill(theme.name.replace('_', ' '), config.theme == theme) {
+                                        onConfigChange(config.copy(theme = theme))
+                                        achievements.increment("theme_changer")?.let(onAchievementUnlocked)
+                                    }
                                 }
                             }
                             AuroraToggleRow("Animated Aurora Background", config.animatedAuroraBackground) {
@@ -691,18 +797,6 @@ fun AuroraMoreScreen(
                             }
                             AuroraToggleRow("Dark Rim Light", config.darkRimLightEnabled) {
                                 onConfigChange(config.copy(darkRimLightEnabled = it))
-                            }
-                            AuroraToggleRow("Finished Stamp", config.finishedStampEnabled) {
-                                onConfigChange(config.copy(finishedStampEnabled = it))
-                            }
-                            AuroraToggleRow("Show Novels Section", config.showNovelSection) {
-                                onConfigChange(config.copy(showNovelSection = it))
-                            }
-                            AuroraToggleRow("Show Manga Section", config.showMangaSection) {
-                                onConfigChange(config.copy(showMangaSection = it))
-                            }
-                            AuroraToggleRow("Show Anime Section", config.showAnimeSection) {
-                                onConfigChange(config.copy(showAnimeSection = it))
                             }
                             AuroraToggleRow("Celestial Navbar (Aurora Heart)", config.showCelestialNavbar) {
                                 onConfigChange(config.copy(showCelestialNavbar = it))
@@ -715,115 +809,52 @@ fun AuroraMoreScreen(
                 }
             }
 
-            "Easter Eggs" -> {
+            "Statistics" -> {
                 item {
                     AuroraGlassCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Statistics", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                text = "Tadami v0.70-Crystal (iOS)",
-                                color = palette.textPrimary,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = "Unlocked: ${achievements.unlockedCount()} / ${AchievementCatalog.all.size} • XP: ${achievements.totalXp()}",
+                                color = palette.gold,
+                                fontSize = 14.sp,
                             )
                             Text(
-                                text = "Logo taps: $tapCounter • About phase: ${aboutPhase.name}",
+                                text = "Trackers configured: ${TrackerRegistry.all.size} • Lattice carriers: ${latticeState.latchedCount()}/3",
                                 color = palette.textSecondary,
                                 fontSize = 13.sp,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AuroraPill(
-                                    label = "Tap Tadami Logo",
-                                    selected = true,
-                                    onClick = {
-                                        tapCounter += 1
-                                        aboutPhase = aboutEgg.onPrimarySignal(tapCounter * 200L)
-                                        achievements.increment("persistent_clicker")?.let(onAchievementUnlocked)
-                                    },
-                                )
-                                if (aboutPhase == AboutEasterEggPhase.Primed) {
-                                    AuroraPill(
-                                        label = "Trigger Glyph Rain",
-                                        selected = true,
-                                        onClick = {
-                                            aboutEgg.onSecondarySignal((tapCounter + 1) * 200L)
-                                            aboutEgg.advanceToPrologue()
-                                            aboutPhase = aboutEgg.phase
-                                        },
-                                    )
-                                }
-                            }
-                            if (aboutPhase == AboutEasterEggPhase.PrologueVisible) {
-                                Text(
-                                    text = "✦ Prologue materialized — all 6 Easter egg systems active on iOS.",
-                                    color = palette.gold,
-                                    fontSize = 13.sp,
-                                )
-                            }
-                        }
-                    }
-                }
-                item {
-                    AuroraGlassCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Aurora Heart & Lattice Protocol",
-                                color = palette.accent,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = "Lattice carriers latched: ${latticeState.latchedCount()}/3",
-                                color = palette.textSecondary,
-                                fontSize = 13.sp,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AuroraPill(
-                                    label = "Unlock Aurora Heart",
-                                    selected = false,
-                                    onClick = {
-                                        achievements.unlock("aurora_heart")?.let(onAchievementUnlocked)
-                                        onConfigChange(
-                                            config.copy(
-                                                theme = AuroraAppTheme.AURORA_PRIME,
-                                                showCelestialNavbar = true,
-                                            ),
-                                        )
-                                    },
-                                )
-                                AuroraPill(
-                                    label = "Latch Lattice",
-                                    selected = false,
-                                    onClick = {
-                                        LatticeCarrier.entries.forEach { latticeState.latchCarrier(it) }
-                                        achievements.unlock("lattice_resonance")?.let(onAchievementUnlocked)
-                                        onConfigChange(config.copy(showCircuitNavbar = true))
-                                    },
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            else -> {
+            "About" -> {
                 item {
-                    AuroraGlassCard(rimHighlight = config.darkRimLightEnabled) {
+                    AuroraGlassCard {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Achievements (${achievements.unlockedCount()}/${AchievementCatalog.all.size})",
-                                color = palette.textPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = "Total XP: ${achievements.totalXp()} • Trackers: ${TrackerRegistry.all.size}",
-                                color = palette.textSecondary,
-                                fontSize = 13.sp,
-                            )
+                            Text("Tadami v0.70-Crystal (iOS)", color = palette.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text("Logo taps: $tapCounter • Phase: ${aboutPhase.name}", color = palette.textSecondary, fontSize = 13.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AuroraPill("Achievements", true) { subView = "Achievements" }
-                                AuroraPill("Aurora UI", false) { subView = "Aurora UI" }
-                                AuroraPill("Easter Eggs", false) { subView = "Easter Eggs" }
+                                AuroraPill("Tap Logo", true) {
+                                    tapCounter += 1
+                                    aboutPhase = aboutEgg.onPrimarySignal(tapCounter * 200L)
+                                    achievements.increment("persistent_clicker")?.let(onAchievementUnlocked)
+                                }
+                                if (aboutPhase == AboutEasterEggPhase.Primed) {
+                                    AuroraPill("Trigger Glyph Rain", true) {
+                                        aboutEgg.onSecondarySignal((tapCounter + 1) * 200L)
+                                        aboutEgg.advanceToPrologue()
+                                        aboutPhase = aboutEgg.phase
+                                    }
+                                }
+                                AuroraPill("Latch Lattice", false) {
+                                    LatticeCarrier.entries.forEach { latticeState.latchCarrier(it) }
+                                    achievements.unlock("lattice_resonance")?.let(onAchievementUnlocked)
+                                }
+                            }
+                            if (aboutPhase == AboutEasterEggPhase.PrologueVisible) {
+                                Text("✦ Prologue materialized.", color = palette.gold, fontSize = 13.sp)
                             }
                         }
                     }
@@ -847,12 +878,7 @@ private fun AuroraToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            color = palette.textPrimary,
-            fontSize = 14.sp,
-            modifier = Modifier.weight(1f),
-        )
+        Text(label, color = palette.textPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Spacer(modifier = Modifier.width(8.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
