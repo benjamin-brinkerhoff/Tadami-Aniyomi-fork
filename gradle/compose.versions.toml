@@ -1,5 +1,6 @@
 [versions]
 compose-bom = "2026.09.00"
+compose-multiplatform = "1.13.0"
 
 [libraries]
 activity = "androidx.activity:activity-compose:1.13.0"
@@ -19,3 +20,6 @@ glance = "androidx.glance:glance-appwidget:1.2.0"
 
 haze-core = "dev.chrisbanes.haze:haze:2.0.1"
 haze-blur = "dev.chrisbanes.haze:haze-blur:2.0.1"
+
+[plugins]
+multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
