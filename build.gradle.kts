@@ -9,7 +9,6 @@ plugins {
     alias(androidx.plugins.library) apply false
     alias(androidx.plugins.test) apply false
     alias(androidx.plugins.kmp.library) apply false
-    alias(compose.plugins.multiplatform) apply false
     alias(kotlinx.plugins.compose.compiler) apply false
     alias(kotlinx.plugins.serialization) apply false
     alias(libs.plugins.aboutLibraries) apply false

@@ -1,15 +1,11 @@
 import mihon.buildlogic.AndroidConfig
-import org.jetbrains.compose.ComposeExtension
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 
 plugins {
     id("mihon.kmp.library")
     kotlin("multiplatform")
-    alias(compose.plugins.multiplatform)
     alias(kotlinx.plugins.compose.compiler)
 }
-
-val cmpDeps = extensions.getByType<ComposeExtension>().dependencies
 
 kotlin {
     android {
@@ -30,11 +26,11 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(cmpDeps.runtime)
-            implementation(cmpDeps.foundation)
-            implementation(cmpDeps.material3)
-            implementation(cmpDeps.ui)
-            implementation(cmpDeps.animation)
+            implementation(compose.multiplatform.runtime)
+            implementation(compose.multiplatform.foundation)
+            implementation(compose.multiplatform.material3)
+            implementation(compose.multiplatform.ui)
+            implementation(compose.multiplatform.animation)
             implementation(kotlinx.coroutines.core)
         }
         commonTest.dependencies {

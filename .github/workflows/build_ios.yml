@@ -20,16 +20,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@3a4f6e1af504cf6a31855fa899c6aa5355ba6c12 # v4.7.0
+        uses: actions/setup-java@v4
         with:
           java-version: 17
           distribution: temurin
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@94baf225fe0a508e581a56443d0e2379123b # v4.3.0
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build TadamiShared iOS arm64 framework
         run: ./gradlew :shared:linkReleaseFrameworkIosArm64 --console=plain
@@ -70,7 +70,7 @@ jobs:
           ls -lh Tadami-unsigned.ipa
 
       - name: Upload Unsigned IPA
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v4
         with:
           name: Tadami-iOS-unsigned-${{ github.sha }}
           path: iosApp/build/Tadami-unsigned.ipa
