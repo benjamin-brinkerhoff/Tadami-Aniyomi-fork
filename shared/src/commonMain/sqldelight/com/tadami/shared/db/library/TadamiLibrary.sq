@@ -1,0 +1,149 @@
+CREATE TABLE library_entry (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    media_type TEXT NOT NULL,
+    source_id INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    author TEXT,
+    artist TEXT,
+    description TEXT,
+    genres TEXT,
+    status INTEGER NOT NULL DEFAULT 0,
+    thumbnail_url TEXT,
+    favorite INTEGER NOT NULL DEFAULT 0,
+    date_added INTEGER NOT NULL DEFAULT 0,
+    last_update INTEGER NOT NULL DEFAULT 0,
+    viewer_flags INTEGER NOT NULL DEFAULT 0,
+    chapter_flags INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (source_id, url, media_type)
+);
+
+CREATE TABLE library_unit (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    entry_id INTEGER NOT NULL REFERENCES library_entry(id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    name TEXT NOT NULL,
+    scanlator TEXT,
+    unit_number REAL NOT NULL DEFAULT -1.0,
+    read_or_seen INTEGER NOT NULL DEFAULT 0,
+    bookmark INTEGER NOT NULL DEFAULT 0,
+    last_progress INTEGER NOT NULL DEFAULT 0,
+    total_progress INTEGER NOT NULL DEFAULT 0,
+    date_upload INTEGER NOT NULL DEFAULT 0,
+    date_fetch INTEGER NOT NULL DEFAULT 0,
+    source_order INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (entry_id, url)
+);
+
+CREATE TABLE library_category (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    media_type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    flags INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE library_entry_category (
+    entry_id INTEGER NOT NULL REFERENCES library_entry(id) ON DELETE CASCADE,
+    category_id INTEGER NOT NULL REFERENCES library_category(id) ON DELETE CASCADE,
+    PRIMARY KEY (entry_id, category_id)
+);
+
+CREATE TABLE library_history (
+    unit_id INTEGER NOT NULL PRIMARY KEY REFERENCES library_unit(id) ON DELETE CASCADE,
+    last_read_at INTEGER NOT NULL DEFAULT 0,
+    time_read_ms INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE library_track (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    entry_id INTEGER NOT NULL REFERENCES library_entry(id) ON DELETE CASCADE,
+    tracker_id INTEGER NOT NULL,
+    remote_id INTEGER NOT NULL DEFAULT 0,
+    title TEXT NOT NULL DEFAULT '',
+    last_unit_consumed REAL NOT NULL DEFAULT 0.0,
+    total_units INTEGER NOT NULL DEFAULT 0,
+    status INTEGER NOT NULL DEFAULT 0,
+    score REAL NOT NULL DEFAULT 0.0,
+    remote_url TEXT NOT NULL DEFAULT '',
+    start_date INTEGER NOT NULL DEFAULT 0,
+    finish_date INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE novel_highlight (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    entry_id INTEGER NOT NULL REFERENCES library_entry(id) ON DELETE CASCADE,
+    unit_id INTEGER NOT NULL REFERENCES library_unit(id) ON DELETE CASCADE,
+    quote_text TEXT NOT NULL,
+    note TEXT,
+    color_hex TEXT NOT NULL DEFAULT '#FFD54F',
+    start_offset INTEGER NOT NULL DEFAULT 0,
+    end_offset INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE extension_repo (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    media_type TEXT NOT NULL,
+    base_url TEXT NOT NULL,
+    name TEXT NOT NULL,
+    short_name TEXT,
+    website TEXT NOT NULL DEFAULT '',
+    signing_key_fingerprint TEXT NOT NULL DEFAULT '',
+    UNIQUE (media_type, base_url)
+);
+
+selectAllFavorites:
+SELECT * FROM library_entry WHERE favorite = 1 ORDER BY date_added DESC;
+
+selectFavoritesByMediaType:
+SELECT * FROM library_entry WHERE favorite = 1 AND media_type = ? ORDER BY date_added DESC;
+
+selectEntryBySourceAndUrl:
+SELECT * FROM library_entry WHERE source_id = ? AND url = ? AND media_type = ?;
+
+upsertEntry:
+INSERT OR REPLACE INTO library_entry (
+    media_type, source_id, url, title, author, artist, description, genres,
+    status, thumbnail_url, favorite, date_added, last_update, viewer_flags, chapter_flags
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectUnitsForEntry:
+SELECT * FROM library_unit WHERE entry_id = ? ORDER BY source_order ASC;
+
+upsertUnit:
+INSERT OR REPLACE INTO library_unit (
+    entry_id, url, name, scanlator, unit_number, read_or_seen, bookmark,
+    last_progress, total_progress, date_upload, date_fetch, source_order
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectCategoriesByMediaType:
+SELECT * FROM library_category WHERE media_type = ? ORDER BY sort_order ASC;
+
+insertCategory:
+INSERT INTO library_category (media_type, name, sort_order, flags) VALUES (?, ?, ?, ?);
+
+selectTracksForEntry:
+SELECT * FROM library_track WHERE entry_id = ?;
+
+upsertTrack:
+INSERT OR REPLACE INTO library_track (
+    entry_id, tracker_id, remote_id, title, last_unit_consumed,
+    total_units, status, score, remote_url, start_date, finish_date
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectHighlightsForEntry:
+SELECT * FROM novel_highlight WHERE entry_id = ? ORDER BY created_at DESC;
+
+insertHighlight:
+INSERT INTO novel_highlight (
+    entry_id, unit_id, quote_text, note, color_hex, start_offset, end_offset, created_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+selectExtensionReposByMediaType:
+SELECT * FROM extension_repo WHERE media_type = ? ORDER BY name ASC;
+
+upsertExtensionRepo:
+INSERT OR REPLACE INTO extension_repo (
+    media_type, base_url, name, short_name, website, signing_key_fingerprint
+) VALUES (?, ?, ?, ?, ?, ?);
