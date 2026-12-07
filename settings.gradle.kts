@@ -75,6 +75,7 @@ include(":i18n-aniyomi")
 include(":macrobenchmark")
 include(":presentation-core")
 include(":presentation-widget")
+include(":shared")
 include(":source-api")
 include(":source-local")
 
