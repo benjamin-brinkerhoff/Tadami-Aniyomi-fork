@@ -32,6 +32,8 @@ targets:
           - "$(inherited)"
           - "-framework"
           - "TadamiShared"
+          - "-framework"
+          - "JavaScriptCore"
           - "-lsqlite3"
       configs:
         Debug:
