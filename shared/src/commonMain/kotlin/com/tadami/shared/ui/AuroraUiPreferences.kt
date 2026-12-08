@@ -4,7 +4,11 @@ import com.tadami.shared.core.PreferenceStore
 
 enum class AuroraAppTheme {
     AURORA,
+    VOID_RED,
     AURORA_PRIME,
+    EVENT_HORIZON,
+    LATTICE_PROTOCOL,
+    ONYX_GOLD,
     AMOLED,
     E_INK,
 }
@@ -23,6 +27,11 @@ data class AuroraUiConfig(
     val disableHomeHeaderScrollHide: Boolean = false,
     val showCelestialNavbar: Boolean = false,
     val showCircuitNavbar: Boolean = false,
+    val weepingVoidBackdropEnabled: Boolean = false,
+    val crimsonCardGlowEnabled: Boolean = false,
+    val crimsonAvatarFrameEnabled: Boolean = false,
+    val crimsonGlitchNicknameEnabled: Boolean = false,
+    val playStartupAnimation: Boolean = true,
 )
 
 /**
@@ -48,6 +57,11 @@ class AuroraUiPreferences(
             disableHomeHeaderScrollHide = store.getBoolean(KEY_DISABLE_HEADER_HIDE, false),
             showCelestialNavbar = store.getBoolean(KEY_CELESTIAL_NAVBAR, false),
             showCircuitNavbar = store.getBoolean(KEY_CIRCUIT_NAVBAR, false),
+            weepingVoidBackdropEnabled = store.getBoolean(KEY_WEEPING_VOID_BG, false),
+            crimsonCardGlowEnabled = store.getBoolean(KEY_CRIMSON_CARD_GLOW, false),
+            crimsonAvatarFrameEnabled = store.getBoolean(KEY_CRIMSON_AVATAR_FRAME, false),
+            crimsonGlitchNicknameEnabled = store.getBoolean(KEY_CRIMSON_GLITCH_NAME, false),
+            playStartupAnimation = store.getBoolean(KEY_STARTUP_ANIM, true),
         )
     }
 
@@ -65,6 +79,11 @@ class AuroraUiPreferences(
         store.putBoolean(KEY_DISABLE_HEADER_HIDE, config.disableHomeHeaderScrollHide)
         store.putBoolean(KEY_CELESTIAL_NAVBAR, config.showCelestialNavbar)
         store.putBoolean(KEY_CIRCUIT_NAVBAR, config.showCircuitNavbar)
+        store.putBoolean(KEY_WEEPING_VOID_BG, config.weepingVoidBackdropEnabled)
+        store.putBoolean(KEY_CRIMSON_CARD_GLOW, config.crimsonCardGlowEnabled)
+        store.putBoolean(KEY_CRIMSON_AVATAR_FRAME, config.crimsonAvatarFrameEnabled)
+        store.putBoolean(KEY_CRIMSON_GLITCH_NAME, config.crimsonGlitchNicknameEnabled)
+        store.putBoolean(KEY_STARTUP_ANIM, config.playStartupAnimation)
     }
 
     companion object {
@@ -81,5 +100,10 @@ class AuroraUiPreferences(
         const val KEY_DISABLE_HEADER_HIDE = "disable_home_header_scroll_hide"
         const val KEY_CELESTIAL_NAVBAR = "show_celestial_navbar"
         const val KEY_CIRCUIT_NAVBAR = "show_circuit_navbar"
+        const val KEY_WEEPING_VOID_BG = "aurora_weeping_void_backdrop"
+        const val KEY_CRIMSON_CARD_GLOW = "aurora_crimson_card_glow"
+        const val KEY_CRIMSON_AVATAR_FRAME = "aurora_crimson_avatar_frame"
+        const val KEY_CRIMSON_GLITCH_NAME = "aurora_crimson_glitch_nickname"
+        const val KEY_STARTUP_ANIM = "aurora_startup_animation_enabled"
     }
 }
