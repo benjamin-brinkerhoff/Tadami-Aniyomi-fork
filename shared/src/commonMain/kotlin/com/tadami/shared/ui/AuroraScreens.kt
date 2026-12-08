@@ -57,19 +57,21 @@ import com.tadami.shared.track.TrackerRegistry
 fun AuroraGlassCard(
     modifier: Modifier = Modifier,
     rimHighlight: Boolean = true,
+    crimsonGlow: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = LocalAuroraShellPalette.current
     val rimBrush = if (rimHighlight && palette.isDark) {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.04f)))
+        Brush.verticalGradient(listOf(palette.glass.copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f)))
     } else {
         Brush.verticalGradient(listOf(palette.glass, palette.glass))
     }
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .crimsonGlowContour(enabled = crimsonGlow, cornerRadius = 20.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF141B26).copy(alpha = if (palette.isDark) 0.78f else 0.96f))
+            .background(palette.surface.copy(alpha = if (palette.isDark) 0.84f else 0.96f))
             .border(1.dp, rimBrush, RoundedCornerShape(20.dp))
             .padding(18.dp),
     ) {
@@ -88,11 +90,11 @@ fun AuroraPill(
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
             .background(
-                if (selected) palette.accent else Color(0xFF161E2B).copy(alpha = 0.85f),
+                if (selected) palette.accent else palette.surface.copy(alpha = 0.88f),
             )
             .border(
                 width = 1.dp,
-                color = if (selected) palette.accent else Color.White.copy(alpha = 0.10f),
+                color = if (selected) palette.accent else Color.White.copy(alpha = 0.12f),
                 shape = RoundedCornerShape(14.dp),
             )
             .clickable(onClick = onClick)
@@ -117,7 +119,8 @@ fun AuroraHomeScreen(
 ) {
     val palette = LocalAuroraShellPalette.current
     val sections = listOf("Anime", "Manga", "Novel")
-    var selectedIdx by remember { mutableStateOf(2) } // Default to Novel for book-first workflow
+    var selectedIdx by remember { mutableStateOf(2) }
+    val crimsonActive = config.crimsonCardGlowEnabled || config.theme == AuroraAppTheme.VOID_RED
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -135,18 +138,25 @@ fun AuroraHomeScreen(
                         color = palette.textSecondary,
                         fontSize = 12.sp,
                     )
-                    Text(
+                    CrimsonGlitchNickname(
                         text = "Reader",
+                        enabled = config.crimsonGlitchNicknameEnabled || config.theme == AuroraAppTheme.VOID_RED,
                         color = palette.textPrimary,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                AuroraTopIconButton(
-                    icon = AuroraIconKind.ACHIEVEMENTS,
-                    highlighted = true,
+                CrimsonAvatarFrame(
+                    enabled = config.crimsonAvatarFrameEnabled || config.theme == AuroraAppTheme.VOID_RED,
+                    size = 42.dp,
                     onClick = onOpenProfile,
-                )
+                ) {
+                    AuroraIcon(
+                        kind = AuroraIconKind.ACHIEVEMENTS,
+                        tint = Color.White,
+                        size = 19.dp,
+                    )
+                }
             }
         }
 
@@ -159,7 +169,10 @@ fun AuroraHomeScreen(
         }
 
         item {
-            AuroraGlassCard(rimHighlight = config.darkRimLightEnabled) {
+            AuroraGlassCard(
+                rimHighlight = config.darkRimLightEnabled,
+                crimsonGlow = crimsonActive,
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -257,6 +270,7 @@ fun AuroraLibraryScreen(
     var selectedIdx by remember { mutableStateOf(2) }
     var showSearch by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    val crimsonActive = config.crimsonCardGlowEnabled || config.theme == AuroraAppTheme.VOID_RED
 
     val activeKind = when (selectedIdx) {
         0 -> LocalMediaKind.ANIME
@@ -347,6 +361,7 @@ fun AuroraLibraryScreen(
             items(filtered) { item ->
                 AuroraGlassCard(
                     rimHighlight = config.darkRimLightEnabled,
+                    crimsonGlow = crimsonActive,
                     modifier = Modifier.clickable { onOpenTitleCard(item) },
                 ) {
                     Row(
@@ -454,8 +469,8 @@ fun AuroraUpdatesScreen(config: AuroraUiConfig) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF162233))
-                        .border(1.dp, palette.accent.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                        .background(palette.surface.copy(alpha = 0.90f))
+                        .border(1.dp, palette.accent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
                         .clickable {
                             statusText = "Library refresh complete."
                         }
@@ -489,6 +504,7 @@ fun AuroraBrowseScreen(
     var query by remember { mutableStateOf("") }
     var jsOutput by remember { mutableStateOf<String?>(null) }
     var showSecretHall by remember { mutableStateOf(false) }
+    val crimsonActive = config.crimsonCardGlowEnabled || config.theme == AuroraAppTheme.VOID_RED
 
     val subTabs = when (selectedIdx) {
         0 -> listOf("Anime Sources", "Feed", "Extensions")
@@ -556,7 +572,7 @@ fun AuroraBrowseScreen(
 
         if (showSecretHall) {
             item {
-                AuroraGlassCard {
+                AuroraGlassCard(crimsonGlow = crimsonActive) {
                     Text(
                         text = "✦ Secret Hall of Fame Unlocked",
                         color = palette.gold,
@@ -582,21 +598,24 @@ fun AuroraBrowseScreen(
                 1 -> "Local manga source"
                 else -> "Local novel source"
             }
-            AuroraGlassCard(rimHighlight = config.darkRimLightEnabled) {
+            AuroraGlassCard(
+                rimHighlight = config.darkRimLightEnabled,
+                crimsonGlow = crimsonActive,
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(palette.accent.copy(alpha = 0.2f)),
+                                .background(palette.accent.copy(alpha = 0.18f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             AuroraIcon(AuroraIconKind.BOOK, palette.accent, 20.dp)
@@ -657,6 +676,7 @@ fun AuroraMoreScreen(
     onOpenNovelReader: () -> Unit,
     onOpenMangaReader: () -> Unit,
     onOpenAnimePlayer: () -> Unit,
+    onReplayStartup: () -> Unit = {},
 ) {
     val palette = LocalAuroraShellPalette.current
     var subView by remember { mutableStateOf("Menu") }
@@ -664,6 +684,7 @@ fun AuroraMoreScreen(
     val aboutEgg = remember { AboutEasterEggStateMachine() }
     var aboutPhase by remember { mutableStateOf(AboutEasterEggPhase.Idle) }
     var tapCounter by remember { mutableStateOf(0) }
+    val crimsonActive = config.crimsonCardGlowEnabled || config.theme == AuroraAppTheme.VOID_RED
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -706,10 +727,10 @@ fun AuroraMoreScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFF131B26).copy(alpha = if (palette.isDark) 0.80f else 0.96f))
+                            .background(palette.surface.copy(alpha = if (palette.isDark) 0.84f else 0.96f))
                             .border(
                                 1.dp,
-                                Color.White.copy(alpha = if (palette.isDark) 0.10f else 0.08f),
+                                palette.glass.copy(alpha = if (palette.isDark) 0.45f else 0.12f),
                                 RoundedCornerShape(18.dp),
                             )
                             .clickable(onClick = action)
@@ -778,9 +799,14 @@ fun AuroraMoreScreen(
 
             "Settings", "Treasury" -> {
                 item {
-                    AuroraGlassCard {
+                    AuroraGlassCard(crimsonGlow = crimsonActive) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Aurora Theme", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = "Aurora Themes & Achievement Effects",
+                                color = palette.textPrimary,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -791,6 +817,32 @@ fun AuroraMoreScreen(
                                         achievements.increment("theme_changer")?.let(onAchievementUnlocked)
                                     }
                                 }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AuroraPill("Equip Full Crimson Set", config.theme == AuroraAppTheme.VOID_RED) {
+                                    onConfigChange(
+                                        config.copy(
+                                            theme = AuroraAppTheme.VOID_RED,
+                                            weepingVoidBackdropEnabled = true,
+                                            crimsonCardGlowEnabled = true,
+                                            crimsonAvatarFrameEnabled = true,
+                                            crimsonGlitchNicknameEnabled = true,
+                                        ),
+                                    )
+                                }
+                                AuroraPill("Replay Startup", false, onReplayStartup)
+                            }
+                            AuroraToggleRow("Weeping Void Backdrop (Crimson LCL)", config.weepingVoidBackdropEnabled) {
+                                onConfigChange(config.copy(weepingVoidBackdropEnabled = it))
+                            }
+                            AuroraToggleRow("Crimson Card Scanlines & Glitch", config.crimsonCardGlowEnabled) {
+                                onConfigChange(config.copy(crimsonCardGlowEnabled = it))
+                            }
+                            AuroraToggleRow("Crimson Avatar Frame", config.crimsonAvatarFrameEnabled) {
+                                onConfigChange(config.copy(crimsonAvatarFrameEnabled = it))
+                            }
+                            AuroraToggleRow("Crimson Glitch Nickname", config.crimsonGlitchNicknameEnabled) {
+                                onConfigChange(config.copy(crimsonGlitchNicknameEnabled = it))
                             }
                             AuroraToggleRow("Animated Aurora Background", config.animatedAuroraBackground) {
                                 onConfigChange(config.copy(animatedAuroraBackground = it))
@@ -804,6 +856,9 @@ fun AuroraMoreScreen(
                             AuroraToggleRow("Circuit Navbar (Lattice)", config.showCircuitNavbar) {
                                 onConfigChange(config.copy(showCircuitNavbar = it))
                             }
+                            AuroraToggleRow("Tadami Startup Animation", config.playStartupAnimation) {
+                                onConfigChange(config.copy(playStartupAnimation = it))
+                            }
                         }
                     }
                 }
@@ -811,7 +866,7 @@ fun AuroraMoreScreen(
 
             "Statistics" -> {
                 item {
-                    AuroraGlassCard {
+                    AuroraGlassCard(crimsonGlow = crimsonActive) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Statistics", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text(
@@ -831,7 +886,7 @@ fun AuroraMoreScreen(
 
             "About" -> {
                 item {
-                    AuroraGlassCard {
+                    AuroraGlassCard(crimsonGlow = crimsonActive) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Tadami v0.70-Crystal (iOS)", color = palette.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text("Logo taps: $tapCounter • Phase: ${aboutPhase.name}", color = palette.textSecondary, fontSize = 13.sp)
