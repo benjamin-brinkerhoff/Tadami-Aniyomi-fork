@@ -1,5 +1,10 @@
 package com.tadami.shared
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +47,7 @@ import com.tadami.shared.ui.AuroraTitleCardScreen
 import com.tadami.shared.ui.AuroraUiPreferences
 import com.tadami.shared.ui.AuroraUpdatesScreen
 import com.tadami.shared.ui.LocalAuroraShellPalette
+import com.tadami.shared.ui.TadamiStartupOverlay
 import com.tadami.shared.ui.reader.AuroraAnimePlayerScreen
 import com.tadami.shared.ui.reader.AuroraMangaReaderScreen
 import com.tadami.shared.ui.reader.AuroraNovelReaderScreen
@@ -79,6 +85,7 @@ fun TadamiApp() {
     var selectedTabIndex by remember { mutableStateOf(0) }
     var bannerAchievement by remember { mutableStateOf<AchievementDef?>(null) }
     var activeOverlay by remember { mutableStateOf<ActiveOverlay?>(null) }
+    var showStartupAnim by remember { mutableStateOf(uiConfig.playStartupAnimation) }
     var localItems by remember {
         mutableStateOf(LocalMediaKind.entries.flatMap { localCatalog.scan(it) })
     }
@@ -100,155 +107,175 @@ fun TadamiApp() {
     AuroraShellTheme(config = uiConfig) {
         val palette = LocalAuroraShellPalette.current
 
-        when (val overlay = activeOverlay) {
-            is ActiveOverlay.TitleCard -> {
-                AuroraTitleCardScreen(
-                    title = overlay.title,
-                    sourceLabel = overlay.source,
-                    description = overlay.content.take(260),
-                    chapterCount = 10,
-                    onStartReading = {
-                        activeOverlay = ActiveOverlay.Novel(overlay.title, overlay.content)
-                    },
-                    onClose = { activeOverlay = null },
-                )
-            }
-
-            is ActiveOverlay.Novel -> {
-                AuroraNovelReaderScreen(
-                    title = overlay.title,
-                    rawContent = overlay.content,
-                    config = novelConfig,
-                    onConfigChange = { next ->
-                        novelConfig = next
-                        novelPrefs.save(next)
-                    },
-                    onQuoteSaved = {
-                        achievements.increment("save_5_quotes")?.let { bannerAchievement = it }
-                    },
-                    onChapterCompleted = {
-                        achievements.increment("first_novel_chapter")?.let { bannerAchievement = it }
-                    },
-                    onClose = { activeOverlay = null },
-                )
-            }
-
-            is ActiveOverlay.Manga -> {
-                AuroraMangaReaderScreen(
-                    title = overlay.title,
-                    onChapterCompleted = {
-                        achievements.increment("first_chapter")?.let { bannerAchievement = it }
-                    },
-                    onClose = { activeOverlay = null },
-                )
-            }
-
-            is ActiveOverlay.Anime -> {
-                AuroraAnimePlayerScreen(
-                    title = overlay.title,
-                    streamUrl = overlay.url,
-                    onEpisodeCompleted = {
-                        achievements.increment("first_episode")?.let { bannerAchievement = it }
-                    },
-                    onClose = { activeOverlay = null },
-                )
-            }
-
-            null -> {
-                AuroraAmbientBackdrop(config = uiConfig) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                    ) {
-                        when (selectedTabIndex) {
-                            0 -> AuroraHomeScreen(
-                                config = uiConfig,
-                                localBooks = localItems,
-                                onOpenBrowse = { selectedTabIndex = 3 },
-                                onOpenTitleCard = { title, source ->
-                                    val first = localItems.firstOrNull { it.kind == LocalMediaKind.NOVEL }
-                                    val text = first?.let { fileSystem.readText(it.path) } ?: SAMPLE_NOVEL_TEXT
-                                    activeOverlay = ActiveOverlay.TitleCard(title, source, text)
-                                },
-                                onOpenProfile = { selectedTabIndex = 4 },
-                            )
-                            1 -> AuroraLibraryScreen(
-                                config = uiConfig,
-                                catalog = localCatalog,
-                                fileSystem = fileSystem,
-                                localBooks = localItems,
-                                onRefresh = refreshLocal,
-                                onBookAdded = {
-                                    achievements.increment("library_collector")?.let { bannerAchievement = it }
-                                },
-                                onOpenTitleCard = { item ->
-                                    val text = fileSystem.readText(item.path) ?: SAMPLE_NOVEL_TEXT
-                                    activeOverlay = ActiveOverlay.TitleCard(
-                                        title = item.title,
-                                        source = "Local ${item.kind.folderName} source",
-                                        content = text,
-                                    )
-                                },
-                            )
-                            2 -> AuroraUpdatesScreen(config = uiConfig)
-                            3 -> AuroraBrowseScreen(
-                                config = uiConfig,
-                                achievements = achievements,
-                                onAchievementUnlocked = { bannerAchievement = it },
-                            )
-                            else -> AuroraMoreScreen(
-                                config = uiConfig,
-                                onConfigChange = { next ->
-                                    uiConfig = next
-                                    uiPrefs.save(next)
-                                },
-                                achievements = achievements,
-                                latticeState = latticeState,
-                                onAchievementUnlocked = { bannerAchievement = it },
-                                onOpenNovelReader = {
-                                    val first = localItems.firstOrNull { it.kind == LocalMediaKind.NOVEL }
-                                    val text = first?.let { fileSystem.readText(it.path) } ?: SAMPLE_NOVEL_TEXT
-                                    activeOverlay = ActiveOverlay.Novel(first?.title ?: "The Primeval Era", text)
-                                },
-                                onOpenMangaReader = {
-                                    activeOverlay = ActiveOverlay.Manga("Sample Manga")
-                                },
-                                onOpenAnimePlayer = {
-                                    val video = localItems.firstOrNull { it.kind == LocalMediaKind.ANIME }
-                                    activeOverlay = ActiveOverlay.Anime(video?.title ?: "Player", video?.path ?: "")
-                                },
-                            )
-                        }
-                    }
-
-                    AuroraFloatingNavBar(
-                        tabs = navTabs,
-                        selectedIndex = selectedTabIndex,
-                        config = uiConfig,
-                        onSelect = { selectedTabIndex = it },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+        Box(modifier = Modifier.fillMaxSize()) {
+            when (val overlay = activeOverlay) {
+                is ActiveOverlay.TitleCard -> {
+                    AuroraTitleCardScreen(
+                        title = overlay.title,
+                        sourceLabel = overlay.source,
+                        description = overlay.content.take(260),
+                        chapterCount = 10,
+                        onStartReading = {
+                            activeOverlay = ActiveOverlay.Novel(overlay.title, overlay.content)
+                        },
+                        onClose = { activeOverlay = null },
                     )
                 }
-            }
-        }
 
-        bannerAchievement?.let { unlocked ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(palette.surface.copy(alpha = 0.96f))
-                    .border(1.5.dp, palette.gold, RoundedCornerShape(18.dp))
-                    .clickable { bannerAchievement = null }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Column {
-                    Text("★ Achievement Unlocked", color = palette.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text("${unlocked.title} (+${unlocked.points} XP)", color = palette.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                is ActiveOverlay.Novel -> {
+                    AuroraNovelReaderScreen(
+                        title = overlay.title,
+                        rawContent = overlay.content,
+                        config = novelConfig,
+                        onConfigChange = { next ->
+                            novelConfig = next
+                            novelPrefs.save(next)
+                        },
+                        onQuoteSaved = {
+                            achievements.increment("save_5_quotes")?.let { bannerAchievement = it }
+                        },
+                        onChapterCompleted = {
+                            achievements.increment("first_novel_chapter")?.let { bannerAchievement = it }
+                        },
+                        onClose = { activeOverlay = null },
+                    )
+                }
+
+                is ActiveOverlay.Manga -> {
+                    AuroraMangaReaderScreen(
+                        title = overlay.title,
+                        onChapterCompleted = {
+                            achievements.increment("first_chapter")?.let { bannerAchievement = it }
+                        },
+                        onClose = { activeOverlay = null },
+                    )
+                }
+
+                is ActiveOverlay.Anime -> {
+                    AuroraAnimePlayerScreen(
+                        title = overlay.title,
+                        streamUrl = overlay.url,
+                        onEpisodeCompleted = {
+                            achievements.increment("first_episode")?.let { bannerAchievement = it }
+                        },
+                        onClose = { activeOverlay = null },
+                    )
+                }
+
+                null -> {
+                    AuroraAmbientBackdrop(config = uiConfig) {
+                        AnimatedContent(
+                            targetState = selectedTabIndex,
+                            transitionSpec = {
+                                fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(160))
+                            },
+                            label = "auroraTabContent",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) { tabIdx ->
+                            when (tabIdx) {
+                                0 -> AuroraHomeScreen(
+                                    config = uiConfig,
+                                    localBooks = localItems,
+                                    onOpenBrowse = { selectedTabIndex = 3 },
+                                    onOpenTitleCard = { title, source ->
+                                        val first = localItems.firstOrNull { it.kind == LocalMediaKind.NOVEL }
+                                        val text = first?.let { fileSystem.readText(it.path) } ?: SAMPLE_NOVEL_TEXT
+                                        activeOverlay = ActiveOverlay.TitleCard(title, source, text)
+                                    },
+                                    onOpenProfile = { selectedTabIndex = 4 },
+                                )
+                                1 -> AuroraLibraryScreen(
+                                    config = uiConfig,
+                                    catalog = localCatalog,
+                                    fileSystem = fileSystem,
+                                    localBooks = localItems,
+                                    onRefresh = refreshLocal,
+                                    onBookAdded = {
+                                        achievements.increment("library_collector")?.let { bannerAchievement = it }
+                                    },
+                                    onOpenTitleCard = { item ->
+                                        val text = fileSystem.readText(item.path) ?: SAMPLE_NOVEL_TEXT
+                                        activeOverlay = ActiveOverlay.TitleCard(
+                                            title = item.title,
+                                            source = "Local ${item.kind.folderName} source",
+                                            content = text,
+                                        )
+                                    },
+                                )
+                                2 -> AuroraUpdatesScreen(config = uiConfig)
+                                3 -> AuroraBrowseScreen(
+                                    config = uiConfig,
+                                    achievements = achievements,
+                                    onAchievementUnlocked = { bannerAchievement = it },
+                                )
+                                else -> AuroraMoreScreen(
+                                    config = uiConfig,
+                                    onConfigChange = { next ->
+                                        uiConfig = next
+                                        uiPrefs.save(next)
+                                    },
+                                    achievements = achievements,
+                                    latticeState = latticeState,
+                                    onAchievementUnlocked = { bannerAchievement = it },
+                                    onOpenNovelReader = {
+                                        val first = localItems.firstOrNull { it.kind == LocalMediaKind.NOVEL }
+                                        val text = first?.let { fileSystem.readText(it.path) } ?: SAMPLE_NOVEL_TEXT
+                                        activeOverlay = ActiveOverlay.Novel(first?.title ?: "The Primeval Era", text)
+                                    },
+                                    onOpenMangaReader = {
+                                        activeOverlay = ActiveOverlay.Manga("Sample Manga")
+                                    },
+                                    onOpenAnimePlayer = {
+                                        val video = localItems.firstOrNull { it.kind == LocalMediaKind.ANIME }
+                                        activeOverlay = ActiveOverlay.Anime(video?.title ?: "Player", video?.path ?: "")
+                                    },
+                                    onReplayStartup = { showStartupAnim = true },
+                                )
+                            }
+                        }
+
+                        AuroraFloatingNavBar(
+                            tabs = navTabs,
+                            selectedIndex = selectedTabIndex,
+                            config = uiConfig,
+                            onSelect = { selectedTabIndex = it },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
+                }
+            }
+
+            if (showStartupAnim) {
+                TadamiStartupOverlay(
+                    config = uiConfig,
+                    onFinished = { showStartupAnim = false },
+                )
+            }
+
+            bannerAchievement?.let { unlocked ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(palette.surface.copy(alpha = 0.96f))
+                        .border(1.5.dp, palette.gold, RoundedCornerShape(18.dp))
+                        .clickable { bannerAchievement = null }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Column {
+                        Text("★ Achievement Unlocked", color = palette.gold, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "${unlocked.title} (+${unlocked.points} XP)",
+                            color = palette.textPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
         }
